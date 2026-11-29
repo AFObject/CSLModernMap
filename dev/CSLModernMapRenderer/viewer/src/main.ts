@@ -626,7 +626,7 @@ function showMapPois(): boolean {
   return !navigationFocus && poisVisibleAtScale();
 }
 function stationScaleVisible(): boolean {
-  return scaleBarRange() <= 250;
+  return scaleBarRange() <= 600;
 }
 type StationDetail = 'overview' | 'dots' | 'bodies';
 function stationDetail(): StationDetail {
