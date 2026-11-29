@@ -226,7 +226,7 @@ export class NavigationControl {
     this.modeOptionsButton.setAttribute('aria-controls', this.modeOptions.id);
     this.modeOptionsButton.setAttribute('aria-expanded', 'false');
     this.modes.append(this.modeOptionsButton);
-    for (const mode of ['TRAIN', 'MONORAIL', 'BUS']) {
+    for (const mode of ['METRO', 'TRAIN', 'MONORAIL', 'BUS']) {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'checkbox'; input.checked = true;

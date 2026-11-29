@@ -631,7 +631,7 @@ function stationScaleVisible(): boolean {
 type StationDetail = 'overview' | 'dots' | 'bodies';
 function stationDetail(): StationDetail {
   const meters = scaleBarRange();
-  return meters <= 180 ? 'bodies' : meters <= 1500 ? 'dots' : 'overview';
+  return meters <= 180 ? 'bodies' : meters <= 1800 ? 'dots' : 'overview';
 }
 type RailStationBody = GeoJSON.Feature<GeoJSON.Polygon, {
   featureId: string; center: [number, number]; stationId: string;
