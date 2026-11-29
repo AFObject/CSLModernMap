@@ -99,6 +99,7 @@
   "navigation_placeMode_metro": "Metro",
   "navigation_placeMode_monorail": "Monorail",
   "navigation_placeMode_train": "Train",
+  "navigation_transitOptions": "Transit options",
   "navigation_placeMode_bus": "Bus",
   "navigation_placeBuilding_residential": "Residential",
   "navigation_placeBuilding_commercial": "Commercial",

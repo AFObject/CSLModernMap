@@ -99,6 +99,7 @@
   "navigation_placeMode_metro": "地铁",
   "navigation_placeMode_monorail": "单轨",
   "navigation_placeMode_train": "火车",
+  "navigation_transitOptions": "交通方式",
   "navigation_placeMode_bus": "公交",
   "navigation_placeBuilding_residential": "住宅",
   "navigation_placeBuilding_commercial": "商业建筑",

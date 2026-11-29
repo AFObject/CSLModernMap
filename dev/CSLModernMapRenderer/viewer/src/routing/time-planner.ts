@@ -78,8 +78,9 @@ export class TimePlanner {
     const connectionSeconds = sameStation ? 60 : walkingDistanceM * WALK_SECONDS_PER_METER;
     return {sameStation, walkingDistanceM, durationSeconds: connectionSeconds + vehicle(to)[4]};
   }
-  solve(a:Snap,b:Snap,preference:TransitPreference,avoid?:string){
-    const start=this.tree(a),end=this.tree(b),rides=this.rides;
+  solve(a:Snap,b:Snap,preference:TransitPreference,avoid?:string,excludedModes?:ReadonlySet<string>){
+    const start=this.tree(a),end=this.tree(b);
+    const rides=excludedModes?.size ? this.rides.filter(edge => !excludedModes.has(edge.transitKind ?? '')) : this.rides;
     const walkBias=preference==='less-walking'?1.5:1;
     const transferBias=preference==='fewer-transfers'?300:0;
     const index=(node:string)=>this.ids.get(node)!;

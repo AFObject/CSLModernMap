@@ -317,6 +317,9 @@ navigation.onRouteFocus=active=>{
   if(currentManifest && map.getLayer('transit'))applyContextStyling();
 };
 navigation.onNavigationOpened = () => postEvent('navigationOpened');
+navigation.onTransitOptionsChanged = () => {
+  if (currentManifest && map.getLayer('transit')) applyContextStyling();
+};
 preview3d.onToggle = enabled => navigation.simulation.set3DEnabled(enabled);
 let quickLayersEnabled = EMBEDDED;
 let immersive = false;
@@ -623,12 +626,12 @@ function showMapPois(): boolean {
   return !navigationFocus && poisVisibleAtScale();
 }
 function stationScaleVisible(): boolean {
-  return scaleBarRange() <= 400;
+  return scaleBarRange() <= 250;
 }
 type StationDetail = 'overview' | 'dots' | 'bodies';
 function stationDetail(): StationDetail {
   const meters = scaleBarRange();
-  return meters <= 180 ? 'bodies' : meters <= 1200 ? 'dots' : 'overview';
+  return meters <= 180 ? 'bodies' : meters <= 1500 ? 'dots' : 'overview';
 }
 type RailStationBody = GeoJSON.Feature<GeoJSON.Polygon, {
   featureId: string; center: [number, number]; stationId: string;
@@ -637,7 +640,8 @@ type RailStationBody = GeoJSON.Feature<GeoJSON.Polygon, {
 function visibleRailStationBodies(): RailStationBody[] {
   if (stationDetail() !== 'bodies') return [];
   const allBodies = ((sourceData.railStationBodies?.features ?? []) as RailStationBody[])
-    .filter(body => body.properties.name.trim() && body.properties.servingLineIds.length);
+    .filter(body => body.properties.name.trim() && body.properties.servingLineIds.length
+      && navigation.transitModeEnabled(body.properties.railType));
   if (navigationFocus) return allBodies;
   if (!transitBasemap() || contextOptions.stations === false) return [];
   if (contextOptions.types == null && contextOptions.line_ids == null) return allBodies;
@@ -649,9 +653,16 @@ function selectedTransitRouteIds(): number[] {
   const requestedTypes = new Set((typeValues ?? []).map((value: unknown) => String(value).toLowerCase()));
   const requestedIds = contextOptions.line_ids == null
     ? null : new Set((contextOptions.line_ids as unknown[]).map(value => Number(value)));
+  const kinds = new Set(['metro', 'train']);
+  if (stationScaleVisible()) kinds.add('monorail');
+  if (navigation.planningTransit) kinds.add('bus');
   return (sourceData.transit?.features ?? [])
-    .filter((feature: any) => (stationScaleVisible()?['metro','train','monorail']:['metro','train']).includes(String(feature.properties.kind).toLowerCase()) && (typeValues == null || requestedTypes.has(String(feature.properties?.kind ?? '').toLowerCase()))
-      && (requestedIds === null || requestedIds.has(Number(feature.properties?.lineId))))
+    .filter((feature: any) => {
+      const kind = String(feature.properties.kind).toLowerCase();
+      return kinds.has(kind) && navigation.transitModeEnabled(kind)
+        && (typeValues == null || requestedTypes.has(kind))
+        && (requestedIds === null || requestedIds.has(Number(feature.properties.lineId)));
+    })
     .map((feature: any) => Number(feature.properties?.lineId));
 }
 function poiLineSelectionFilter(): ExpressionSpecification {
@@ -692,7 +703,7 @@ function updateTransitViewLayout(): void {
   const mapSource = map.getSource('map-pois-displaced') as maplibregl.GeoJSONSource | undefined;
   const inputs = [sourceData.stations, sourceData.pois, sourceData.transitViewPois, sourceData.transit,
     JSON.stringify([contextOptions.line_ids, contextOptions.types, contextOptions.stations,
-      currentManifest?.layers.metro, contextMode, stationScaleVisible()])];
+      currentManifest?.layers.metro, contextMode, stationScaleVisible(), navigation.transitLayoutKey])];
   if (inputs.every((value, index) => value === poiAnchorInputs[index])) return;
   poiAnchorInputs = inputs;
   const visible = stationVisibility();
@@ -2008,7 +2019,8 @@ function findDisplayLines(includeHidden = false): Map<number, DisplayLine> {
   for (const feature of sourceData.transit?.features ?? []) {
     const {lineId, name, color, kind, groupId} = feature.properties;
     const id = Number(lineId);
-    if (!selected || selected.has(id)) lines.set(id, {id, name, color, kind, groupId, geometry: feature.geometry});
+    if (navigation.transitModeEnabled(kind) && (!selected || (kind !== 'bus' && selected.has(id))))
+      lines.set(id, {id, name, color, kind, groupId, geometry: feature.geometry});
   }
   return lines;
 }
@@ -2313,7 +2325,7 @@ function layoutLabels(): void {
     map.getCanvas().clientHeight, icons.map(f => [f.id, f.geometry, f.properties?.stationAnchor, f.layer.id]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))), currentManifest.layers,
     map.getBearing(), map.getPitch(), contextMode, contextOptions, token('transit').label,
     token('transit').labelStyle, labelVisibility, token('baseText'),
-    poiNameVisibility, effectivePoiIcons(), localDetails, showPois, navigation.transitFocus]);
+    poiNameVisibility, effectivePoiIcons(), localDetails, showPois, navigation.transitFocus, navigation.transitLayoutKey]);
   map.getContainer().classList.remove('poi-layout-pending');
   if (key === labelLayoutKey) return;
   labelLayoutKey = key;

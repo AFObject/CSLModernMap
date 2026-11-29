@@ -196,11 +196,13 @@ export class Router {
     return this.transitRouter ??= new Router({...this.data, ...this.data.transit, durationModel: undefined, transit: undefined}, true);
   }
 
-  async candidates(origin: Snap, destination: Snap): Promise<TransitCandidate[]> {
-    if (!this.transitNetwork) return this.transit().candidates(origin, destination);
+  async candidates(origin: Snap, destination: Snap, excludedModes?: ReadonlySet<string>): Promise<TransitCandidate[]> {
+    if (!this.transitNetwork) return this.transit().candidates(origin, destination, excludedModes);
     const preferences: TransitPreference[] = this.data.costModel!.id === 'transit-roads-v2'
       ? ['balanced', 'less-walking', 'fewer-transfers'] : ['balanced'];
-    const results: {preference?: TransitPreference; route: RouteResult}[] = preferences.map(preference => ({preference, route: this.route(origin, destination, false, 'transit', preference)}));
+    const results: {preference?: TransitPreference; route: RouteResult}[] = preferences.map(preference => ({
+      preference, route: this.route(origin, destination, false, 'transit', preference, excludedModes),
+    }));
     const tried = new Set<string>();
     // Replan around individual lines in the best itineraries to find distinct alternatives.
     try {
@@ -209,7 +211,7 @@ export class Router {
           if (!leg.lineId || tried.has(leg.lineId) || tried.size>=8) continue;
           tried.add(leg.lineId); this.avoidLine = leg.lineId;
           let route: RouteResult;
-          try { route=this.route(origin,destination,false,'transit','balanced'); }
+          try { route=this.route(origin,destination,false,'transit','balanced',excludedModes); }
           catch(error) { if(error instanceof RoutingError && error.code==='NO_PATH')continue; throw error; }
           if(route.durationSeconds! > results[0].route.durationSeconds! + 300) continue;
           if (route.boardings && !route.legs?.some(other => other.lineId === this.avoidLine)) results.push({route});
@@ -274,8 +276,10 @@ export class Router {
     return [...candidates.values()].sort((a, b) => a.distanceM-b.distanceM || a.geometryRef.localeCompare(b.geometryRef)).slice(0, 8);
   }
 
-  route(origin: Snap, destination: Snap, knownRulesOnly = false, profile: RoutingProfile = 'car-shortest', costConfigId?: TransitPreference): RouteResult {
-    if (profile === 'transit' && !this.transitNetwork) return this.transit().route(origin, destination, knownRulesOnly, profile, costConfigId);
+  route(origin: Snap, destination: Snap, knownRulesOnly = false, profile: RoutingProfile = 'car-shortest',
+    costConfigId?: TransitPreference, excludedModes?: ReadonlySet<string>): RouteResult {
+    if (profile === 'transit' && !this.transitNetwork)
+      return this.transit().route(origin, destination, knownRulesOnly, profile, costConfigId, excludedModes);
     if (this.transitNetwork) this.setTransitCost(costConfigId);
     else if (costConfigId !== undefined) throw new RoutingError('INVALID_QUERY');
     if (knownRulesOnly) throw new RoutingError('RULE_COVERAGE_INCOMPLETE');
@@ -290,7 +294,7 @@ export class Router {
     }
     if (profile === 'transit') {
       this.planner ??= new TimePlanner(this.data);
-      const plan=this.planner.solve(origin,destination,costConfigId ?? 'balanced',this.avoidLine);
+      const plan=this.planner.solve(origin,destination,costConfigId ?? 'balanced',this.avoidLine,excludedModes);
       const result=this.result(plan.steps,[origin.position,destination.position]);
       result.durationSeconds=plan.seconds; result.durationModel='cs1-transit-time-v1';
       result.cost=plan.seconds; result.costUnit='seconds'; result.quality.duration='cs1-transit-time-v1';
